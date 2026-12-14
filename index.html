@@ -55,13 +55,8 @@ input,textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1
 <label>منطقتك<input id="area" required></label>
 <label id="l3"><span></span><textarea id="issue" rows="3" required></textarea></label>
 <label>الخطة<select id="plan"></select></label>
-<button class="btn" type="submit">جهّز الرسالة</button>
-<div id="out" hidden>
-<p id="msg" style="white-space:pre-wrap"></p>
-<a id="wa" class="btn" target="_blank" rel="noopener" hidden>افتح واتساب</a>
-<p id="num" class="muted"></p>
-<button class="btn" type="button" id="copy">انسخ الرسالة</button>
-</div>
+<button class="btn" type="submit">إرسال</button>
+<p id="num" role="status" hidden></p>
 <p class="muted" id="video">لو عندك فيديو أو صوت للعطل، ابعته في نفس المحادثة.</p>
 </form>
 
@@ -79,7 +74,7 @@ const ROLES = {
 };
 let role = null;
 function setRole(next) {
-  if (next !== role) { $("car").value = ""; $("issue").value = ""; $("out").hidden = true; }
+  if (next !== role) { $("car").value = ""; $("issue").value = ""; }
   role = next;
   const r = ROLES[role];
   $("f").hidden = false;
@@ -96,19 +91,11 @@ $("f").addEventListener("submit", e => {
   e.preventDefault();
   const r = ROLES[role];
   const text = `أهلاً ورشتك\nأنا ${r.who}\nالخطة: ${$("plan").value}\n${r.l1}: ${$("car").value}\nالمنطقة: ${$("area").value}\n${r.l3short}: ${$("issue").value}`;
-  $("msg").textContent = text;
-  $("out").hidden = false;
-  $("copy").textContent = "انسخ الرسالة";
-  if (WHATSAPP) {
-    $("wa").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
-    $("wa").hidden = false;
-    $("num").textContent = "رقمنا: +" + WHATSAPP;
-  } else $("num").textContent = "رقم الواتساب لسه متضافش.";
+  if (!WHATSAPP) { $("num").textContent = "الصفحة لسه بتحمّل، جرّب تاني بعد ثانية."; $("num").hidden = false; return; }
+  $("num").hidden = true;
+  location.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
 });
-$("copy").addEventListener("click", () => {
-  const fallback = () => { const r = document.createRange(); r.selectNodeContents($("msg")); getSelection().removeAllRanges(); getSelection().addRange(r); };
-  navigator.clipboard.writeText($("msg").textContent).then(() => $("copy").textContent = "اتنسخت", fallback);
-});
+
 let CFG = null;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 function renderPlans(group) {

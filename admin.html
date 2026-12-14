@@ -45,6 +45,24 @@ button.alt{background:#fff;border-color:#d3dbe1}
 <button id="logout" type="button" class="alt">خروج</button>
 </div>
 </form>
+<section id="customers" class="box" hidden>
+<h2>العملاء واشتراكاتهم</h2>
+<p style="margin:0">القائمة محفوظة على الجهاز ده بس، ومحدش من زوار الموقع يشوفها. نزّل نسخة احتياطية كل فترة.</p>
+<form id="cform" style="display:grid;gap:10px">
+<label>الصق رسالة الواتساب (اختياري)<textarea id="paste" rows="3"></textarea></label>
+<label>الاسم<input id="cname" required></label>
+<label>رقم الموبايل<input id="cphone" inputmode="tel" dir="ltr"></label>
+<label>المنطقة<input id="carea"></label>
+<label>خطة الاشتراك<input id="cplan" list="planlist" required><datalist id="planlist"></datalist></label>
+<label>ينتهي الاشتراك في<input id="cend" type="date"></label>
+<button type="submit" id="cadd">ضيف للقائمة</button>
+</form>
+<input id="search" placeholder="دوّر بالاسم أو الرقم أو الخطة" aria-label="بحث">
+<p id="count" style="margin:0;font-weight:700"></p>
+<div id="list" style="display:grid;gap:8px"></div>
+<button type="button" class="alt" id="export">نزّل نسخة احتياطية</button>
+<label>استرجاع نسخة احتياطية<input id="import" type="file" accept=".json"></label>
+</section>
 <div id="status" role="status"></div>
 </main>
 <script>
@@ -91,7 +109,7 @@ $("login").onsubmit = async e => {
     for (const k of TEXT) $(k).value = c[k];
     for (const g of ["client","shop"]) { $(g).replaceChildren(); c[g].forEach(p => addPlan(g, p)); }
     try { ($("remember").checked ? localStorage : sessionStorage).setItem("warshtak-admin", token); } catch (x) {}
-    $("login").hidden = true; $("editor").hidden = false; say("");
+    $("login").hidden = true; $("editor").hidden = false; say(""); showCustomers(c);
   } catch (err) { say(err.message); }
 };
 $("editor").onsubmit = async e => {
@@ -109,6 +127,67 @@ $("editor").onsubmit = async e => {
     say("اتحفظ. التغيير بيظهر في الموقع بعد دقيقة أو اتنين.");
   } catch (err) { say(err.message); }
   $("save").disabled = false;
+};
+const STORE = "warshtak-customers";
+let people = [], editing = -1;
+try { people = JSON.parse(localStorage.getItem(STORE)) || []; } catch (x) {}
+function keep() {
+  try { localStorage.setItem(STORE, JSON.stringify(people)); say(""); } catch (x) { say("المتصفح مش سامح بالحفظ. نزّل نسخة احتياطية."); }
+  draw();
+}
+function showCustomers(c) {
+  $("planlist").replaceChildren(...[...c.client.map(p => "عميل " + p.name), ...c.shop.map(p => "ورشة " + p.name)].map(n => new Option(n)));
+  $("customers").hidden = false; draw();
+}
+function draw() {
+  const q = $("search").value.trim();
+  const shown = people.map((p, i) => [p, i]).filter(([p]) => !q || [p.name, p.phone, p.plan, p.area].join(" ").includes(q));
+  $("count").textContent = "العدد: " + people.length;
+  $("list").replaceChildren(...shown.map(([p, i]) => {
+    const row = document.createElement("div"), info = document.createElement("div");
+    row.className = "box"; info.style.whiteSpace = "pre-wrap";
+    const late = p.end && p.end < new Date().toLocaleDateString("en-CA");
+    info.textContent = [p.name + " · " + p.plan, [p.phone, p.area].filter(Boolean).join(" · "), p.end ? (late ? "انتهى في " : "ينتهي في ") + p.end : ""].filter(Boolean).join("\n");
+    if (late) row.style.borderColor = "#b3261e";
+    const edit = document.createElement("button"), del = document.createElement("button");
+    edit.type = del.type = "button"; edit.className = del.className = "alt";
+    edit.textContent = "تعديل"; del.textContent = "مسح";
+    edit.onclick = () => { editing = i; for (const k of ["name","phone","area","plan","end"]) $("c" + k).value = p[k] || ""; $("cadd").textContent = "احفظ التعديل"; $("cform").scrollIntoView(); };
+    del.onclick = () => {
+      if (del.textContent === "مسح") { del.textContent = "اضغط تاني للتأكيد"; return; }
+      people.splice(i, 1); editing = -1; $("cform").reset(); $("cadd").textContent = "ضيف للقائمة"; keep();
+    };
+    row.append(info, edit, del);
+    return row;
+  }));
+}
+$("cform").onsubmit = e => {
+  e.preventDefault();
+  const p = {};
+  for (const k of ["name","phone","area","plan","end"]) p[k] = $("c" + k).value.trim();
+  if (editing >= 0) people[editing] = p; else people.push(p);
+  editing = -1; $("cform").reset(); $("cadd").textContent = "ضيف للقائمة"; keep();
+};
+$("paste").oninput = () => {
+  const get = k => ($("paste").value.match(new RegExp("^" + k + ": *(.+)$", "m")) || [])[1];
+  if (get("الخطة")) $("cplan").value = get("الخطة").trim();
+  if (get("المنطقة")) $("carea").value = get("المنطقة").trim();
+  if (get("اسم الورشة أو الصنايعي")) $("cname").value = get("اسم الورشة أو الصنايعي").trim();
+};
+$("search").oninput = draw;
+$("export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(people, null, 2)], {type:"application/json"}));
+  a.download = "warshtak-customers.json"; a.click();
+};
+$("import").onchange = async () => {
+  try {
+    const data = JSON.parse(await $("import").files[0].text());
+    if (!Array.isArray(data) || !data.every(p => p && p.name && p.plan)) throw 0;
+    const have = new Set(people.map(p => JSON.stringify(p)));
+    people.push(...data.filter(p => !have.has(JSON.stringify(p)))); keep();
+  } catch (x) { say("الملف ده مش نسخة احتياطية سليمة."); }
+  $("import").value = "";
 };
 document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addPlan(b.dataset.add));
 $("logout").onclick = () => { try { localStorage.removeItem("warshtak-admin"); sessionStorage.removeItem("warshtak-admin"); } catch (x) {} location.reload(); };
