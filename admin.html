@@ -172,7 +172,8 @@ $("paste").oninput = () => {
   const get = k => ($("paste").value.match(new RegExp("^" + k + ": *(.+)$", "m")) || [])[1];
   if (get("الخطة")) $("cplan").value = get("الخطة").trim();
   if (get("المنطقة")) $("carea").value = get("المنطقة").trim();
-  if (get("اسم الورشة أو الصنايعي")) $("cname").value = get("اسم الورشة أو الصنايعي").trim();
+  if (get("الاسم")) $("cname").value = get("الاسم").trim();
+  if (get("الموبايل")) $("cphone").value = get("الموبايل").trim();
 };
 $("search").oninput = draw;
 $("export").onclick = () => {
